@@ -78,8 +78,25 @@ rows = data if isinstance(data, list) else data.get("plugins", [])
 print(any(r.get("name") == sys.argv[1] for r in rows))
 ' "$1" 2>/dev/null || echo False
 }
+# The hub lock file is the authoritative record of installed hub skills; `hermes skills
+# list` only shows what the skill catalog loads, so a freshly installed skill can be
+# missing from it for a moment (or sit disabled) and read as absent.
+hub_lock_has() {
+  local name="$1" lock="$HERMES/skills/.hub/lock.json"
+  [ -f "$lock" ] || return 1
+  python3 -c 'import json,sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(1)
+sys.exit(0 if sys.argv[2] in (d.get("installed") or {}) else 1)' "$lock" "$name"
+}
+
 skill_installed() {
-  hermes skills list --source hub 2>/dev/null | awk -v s="$1" '$1==s {found=1} END {exit(found?0:1)}'
+  local name="$1"
+  if hub_lock_has "$name"; then return 0; fi
+  if [ -f "$HERMES/skills/$name/SKILL.md" ]; then return 0; fi
+  hermes skills list --source hub 2>/dev/null | awk -v s="$name" '$1==s {found=1} END {exit(found?0:1)}'
 }
 
 ensure_clone() {
