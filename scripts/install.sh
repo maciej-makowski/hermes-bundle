@@ -96,7 +96,11 @@ skill_installed() {
   local name="$1"
   if hub_lock_has "$name"; then return 0; fi
   if [ -f "$HERMES/skills/$name/SKILL.md" ]; then return 0; fi
-  hermes skills list --source hub 2>/dev/null | awk -v s="$name" '$1==s {found=1} END {exit(found?0:1)}'
+  # Fallback table read. The CLI renders a bordered table, so drop the column separators
+  # first; the name is then the row's first word in both the bordered and plain renders.
+  hermes skills list --source hub 2>/dev/null \
+    | sed 's/│//g' \
+    | awk -v s="$name" '$1 == s { found = 1 } END { exit(found ? 0 : 1) }'
 }
 
 ensure_clone() {
