@@ -40,17 +40,23 @@ for dir in "$CLONE"/repo/plugins/*/; do
   fi
 done
 
+# Only manifest components: an installed plugin this bundle does not manage is not news.
+managed="$(manifest | awk -F'\t' '$2 == "plugin" || $2 == "catalog-plugin" { printf "%s ", $1 }')"
 hermes plugins check-updates --json 2>/dev/null | python3 -c '
 import json,sys
+managed = set(sys.argv[1].split())
 try:
     d = json.load(sys.stdin)
 except Exception:
     sys.exit(0)
 rows = d if isinstance(d, list) else d.get("plugins", [])
 for row in rows:
-    if isinstance(row, dict) and row.get("update_available"):
-        print("UPDATE:", row.get("name"))
-' || true
+    if not isinstance(row, dict) or not row.get("update_available"):
+        continue
+    if managed and row.get("name") not in managed:
+        continue
+    print("UPDATE:", row.get("name"))
+' "$managed" || true
 
 for surface in tui-widgets skins pets; do
   for src in "$CLONE"/repo/"$surface"/*; do
